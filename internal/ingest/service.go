@@ -19,7 +19,7 @@ const (
 	recordingPollEvery = 100 * time.Millisecond
 	recordingLease     = time.Minute
 	recordingRetryWait = time.Second
-	recordingBatchSize = 10
+	recordingBatchSize = 1
 )
 
 // Service ingests webhook deliveries and owns the durable recording worker.
