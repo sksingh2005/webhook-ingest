@@ -39,7 +39,20 @@ func main() {
 	}
 	defer func() { _ = rdb.Close() }()
 
-	svc := ingest.New(st, stats.NewCache(), rdb, log)
+	cache := stats.NewCache()
+	durableStats, err := st.AllAccountStats(ctx)
+	if err != nil {
+		log.Error("load account stats", "err", err)
+		os.Exit(1)
+	}
+	for _, durable := range durableStats {
+		cache.Restore(durable.AccountID, stats.AccountStats{
+			CallCount:        durable.CallCount,
+			TotalDurationSec: durable.TotalDurationSec,
+		})
+	}
+
+	svc := ingest.New(st, cache, rdb, log)
 	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpapi.NewRouter(svc, log)}
 
 	go func() {
@@ -60,4 +73,5 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Error("shutdown", "err", err)
 	}
+	svc.Close()
 }

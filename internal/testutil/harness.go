@@ -72,7 +72,20 @@ func NewServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc := ingest.New(s, stats.NewCache(), rdb, log)
+	cache := stats.NewCache()
+	durableStats, err := s.AllAccountStats(context.Background())
+	if err != nil {
+		t.Fatalf("load account stats: %v", err)
+	}
+	for _, durable := range durableStats {
+		cache.Restore(durable.AccountID, stats.AccountStats{
+			CallCount:        durable.CallCount,
+			TotalDurationSec: durable.TotalDurationSec,
+		})
+	}
+
+	svc := ingest.New(s, cache, rdb, log)
+	t.Cleanup(svc.Close)
 
 	srv := httptest.NewServer(httpapi.NewRouter(svc, log))
 	t.Cleanup(srv.Close)
